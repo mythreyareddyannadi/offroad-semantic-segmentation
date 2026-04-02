@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Terrain Segmentation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f172a;
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+            --primary: #3b82f6;
+            --accent: #8b5cf6;
+        }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: white;
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-image: radial-gradient(circle at top right, rgba(59, 130, 246, 0.2), transparent 40%),
+                              radial-gradient(circle at bottom left, rgba(139, 92, 246, 0.2), transparent 40%);
+        }
+        .header {
+            text-align: center;
+            margin: 40px 0;
+        }
+        h1 {
+            font-size: 3rem;
+            margin: 0;
+            background: linear-gradient(to right, #60a5fa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        p { color: #94a3b8; }
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 30px;
+            width: 90%;
+            max-width: 1200px;
+        }
+        .card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 30px;
+            backdrop-filter: blur(16px);
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .upload-zone {
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            border-radius: 16px;
+            width: 100%;
+            height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .upload-zone:hover {
+            border-color: var(--primary);
+            background: rgba(59, 130, 246, 0.1);
+        }
+        .upload-zone img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: absolute;
+            z-index: 10;
+        }
+        #upload-input { display: none; }
+        .btn {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -10px var(--accent);
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .result-view {
+            width: 100%;
+            height: 300px;
+            border-radius: 16px;
+            background: rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .result-view img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 20px;
+            background: var(--glass);
+            border-radius: 16px;
+            max-width: 800px;
+            margin-bottom: 50px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 12px;
+            border-radius: 20px;
+        }
+        .color-box {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+        }
+        
+        .loader {
+            border: 4px solid rgba(255,255,255,0.1);
+            border-left-color: var(--primary);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: none;
+            margin-left: 10px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .stats-panel {
+            width: 90%;
+            max-width: 1200px;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 30px;
+            backdrop-filter: blur(16px);
+            margin-bottom: 50px;
+            display: none; /* hidden until analysis */
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .stats-panel h2 { margin-top: 0; margin-bottom: 20px; }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .stat-row {
+            display: flex;
+            align-items: center;
+        }
+        .stat-label {
+            width: 110px;
+            font-size: 0.95rem;
+            color: #e2e8f0;
+        }
+        .stat-bar-bg {
+            flex: 1;
+            height: 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 5px;
+            margin: 0 15px;
+            overflow: hidden;
+        }
+        .stat-bar-fill {
+            height: 100%;
+            border-radius: 5px;
+            width: 0%;
+            transition: width 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .stat-value {
+            width: 55px;
+            text-align: right;
+            font-weight: bold;
+            font-size: 0.95rem;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>AI Environment Insights</h1>
+        <p>Hacking the Offroad using DINOv2 Deep Segmentation</p>
+    </div>
+
+    <div class="container">
+        <div class="card">
+            <h2 style="margin-top:0">1. Upload Scene</h2>
+            <div class="upload-zone" id="drop-zone" onclick="document.getElementById('upload-input').click()">
+                <p>Drag & Drop or Click to Upload Image</p>
+                <img id="image-preview" style="display:none;" />
+            </div>
+            <input type="file" id="upload-input" accept="image/*" />
+            <div style="display:flex; align-items:center;">
+                <button class="btn" id="analyze-btn" disabled>Scan Terrain</button>
+                <div class="loader" id="loader"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-top:0">2. AI Analysis</h2>
+            <div class="result-view">
+                <p id="placeholder">Prediction will appear here</p>
+                <img id="result-img" style="display:none;" />
+            </div>
+        </div>
+    </div>
+
+    <div class="legend" id="legend"></div>
+
+    <div class="stats-panel" id="stats-panel">
+        <h2>Surface Count Composition</h2>
+        <div class="stats-grid" id="stats-grid"></div>
+    </div>
+
+    <script>
+        const colors = [
+            {n: 'Background', c: '#000000'},
+            {n: 'Trees', c: '#228B22'},
+            {n: 'Lush Bushes', c: '#00FF00'},
+            {n: 'Dry Grass', c: '#D2B48C'},
+            {n: 'Dry Bushes', c: '#8B5A2B'},
+            {n: 'Ground Clutter', c: '#808000'},
+            {n: 'Logs', c: '#8B4513'},
+            {n: 'Rocks', c: '#808080'},
+            {n: 'Landscape', c: '#A0522D'},
+            {n: 'Sky', c: '#87CEEB'},
+        ];
+
+        const legendDiv = document.getElementById('legend');
+        colors.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'legend-item';
+            div.innerHTML = `<div class="color-box" style="background:${item.c}"></div>${item.n}`;
+            legendDiv.appendChild(div);
+        });
+
+        const input = document.getElementById('upload-input');
+        const preview = document.getElementById('image-preview');
+        const btn = document.getElementById('analyze-btn');
+        let selectedFile = null;
+
+        input.addEventListener('change', (e) => {
+            if(e.target.files.length > 0) {
+                selectedFile = e.target.files[0];
+                preview.src = URL.createObjectURL(selectedFile);
+                preview.style.display = 'block';
+                btn.disabled = false;
+            }
+        });
+
+        btn.addEventListener('click', async () => {
+            if(!selectedFile) return;
+            
+            btn.disabled = true;
+            document.getElementById('loader').style.display = 'block';
+            document.getElementById('result-img').style.display = 'none';
+            document.getElementById('placeholder').style.display = 'block';
+            document.getElementById('placeholder').innerText = 'Running AI Interference...';
+
+            const formData = new FormData();
+            formData.append("file", selectedFile);
+
+            try {
+                const response = await fetch('/predict', { method: 'POST', body: formData });
+                const data = await response.json();
+                
+                document.getElementById('result-img').src = "data:image/png;base64," + data.mask;
+                document.getElementById('result-img').style.display = 'block';
+                document.getElementById('placeholder').style.display = 'none';
+                
+                // Show dynamic stat bars
+                const panel = document.getElementById('stats-panel');
+                const grid = document.getElementById('stats-grid');
+                grid.innerHTML = '';
+                panel.style.display = 'block';
+                
+                // Sort categories by highest composition
+                const statEntries = [];
+                for (let i = 0; i < 10; i++) {
+                    if (data.stats[i] && data.stats[i] > 0.05) { // Only show > 0.05%
+                        statEntries.push({ id: i, name: colors[i].n, color: colors[i].c, pct: data.stats[i] });
+                    }
+                }
+                statEntries.sort((a, b) => b.pct - a.pct);
+                
+                statEntries.forEach(entry => {
+                    const row = document.createElement('div');
+                    row.className = 'stat-row';
+                    row.innerHTML = `
+                        <div class="stat-label">${entry.name}</div>
+                        <div class="stat-bar-bg">
+                            <div class="stat-bar-fill" style="background: ${entry.color}; width: 0%"></div>
+                        </div>
+                        <div class="stat-value">${entry.pct.toFixed(1)}%</div>
+                    `;
+                    grid.appendChild(row);
+                    
+                    // Trigger dynamic bar fill animation slightly after rendering
+                    setTimeout(() => {
+                        row.querySelector('.stat-bar-fill').style.width = entry.pct + '%';
+                    }, 100);
+                });
+                
+            } catch(e) {
+                alert("Error connecting to AI Backend!");
+            }
+            
+            document.getElementById('loader').style.display = 'none';
+            btn.disabled = false;
+        });
+    </script>
+</body>
+</html>
