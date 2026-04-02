@@ -125,6 +125,7 @@ async def predict(file: UploadFile = File(...)):
     
     return {"mask": img_str, "stats": stats}
 
+
 @app.get("/")
 def serve_html():
     file_path = os.path.join(os.path.dirname(__file__), "index.html")

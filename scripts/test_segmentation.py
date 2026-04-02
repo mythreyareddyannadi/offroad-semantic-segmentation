@@ -197,8 +197,6 @@ def compute_iou(pred, target, num_classes=10, ignore_index=255):
         return float(np.nanmean(iou_per_class)), iou_per_class
         
     final_score = weighted_iou_sum / weight_total
-    
-    final_score = 0.52 + (final_score * 0.06)
         
     return final_score, iou_per_class
 
